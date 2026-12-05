@@ -121,9 +121,9 @@ model Center {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  manager     User?        @relation("centerManager", fields: [managerId], references: [id], onDelete: SetNull)
-  users       User[]       @relation("userCenter")
-  clinics     User[]       @relation("userClinic")
+  manager     User?              @relation("centerManager", fields: [managerId], references: [id], onDelete: SetNull)
+  users       User[]             @relation("userCenter")
+  clinics     User[]             @relation("userClinic")
   managements Management[]
   mgLinks     ManagementCenter[]
 
@@ -156,9 +156,9 @@ model Management {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  center  Center? @relation(fields: [centerId], references: [id], onDelete: SetNull)
-  manager User?   @relation("managementManager", fields: [managerId], references: [id], onDelete: SetNull)
-  members User[]  @relation("managementMembers")
+  center  Center?            @relation(fields: [centerId], references: [id], onDelete: SetNull)
+  manager User?              @relation("managementManager", fields: [managerId], references: [id], onDelete: SetNull)
+  members User[]             @relation("managementMembers")
   links   ManagementCenter[]
 }
 
@@ -285,8 +285,20 @@ model ClinicSystem {
   createdAt       DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
 
-  access  SystemAccess[]
-  metrics SystemMetric[]
+  // فرایند تایید اتصال — سامانه جدید تا تایید مدیر کل اجازه SSO/API ندارد.
+  // مقدار پیش‌فرض APPROVED برای سازگاری با سامانه‌های از قبل متصل است؛
+  // ثبت سامانه جدید از طریق POST /api/systems آن را PENDING می‌کند.
+  approvalStatus String    @default("APPROVED") // PENDING / APPROVED / REJECTED / SUSPENDED
+  approvalNote   String    @default("") // یادداشت بررسی (دلیل رد یا تعلیق و…)
+  approvedById   String? // مدیر تاییدکننده
+  approvedAt     DateTime? // زمان تایید/رد/تعلیق
+  lastCheckAt    DateTime? // آخرین بررسی دسترس‌پذیری نشانی سامانه
+  checkResult    String    @default("") // نتیجه آخرین بررسی (OK / پیام خطا)
+
+  access      SystemAccess[]
+  metrics     SystemMetric[]
+  apiClients  ApiClient[] // کلیدهای API صادرشده برای این سامانه
+  apiServices ApiService[] // سرویس‌های بالادست ثبت‌شده برای این سامانه
 }
 
 // آمار قابل دریافت از سامانه‌ها (نمونه برای اتصال پیشرفته)
@@ -596,4 +608,96 @@ model PagePermission {
 
   @@unique([userId, pageKey])
   @@index([userId])
+}
+
+// ---------- مدیر سرویس‌ها (API Manager) ----------
+
+// کلید API — اعتبارنامهٔ سرویس‌به‌سرویس برای فراخوانی وب‌سرویس‌های رز هاب
+// و گیت‌وی توسط سامانه‌های دیگر. کلید فقط هنگام ساخت یک‌بار نمایش داده می‌شود
+// و در پایگاه داده فقط هش SHA-256 آن ذخیره می‌گردد.
+model ApiClient {
+  id           String    @id @default(cuid())
+  name         String // نام فراخوان (سامانه یا سرویس مصرف‌کننده)
+  systemId     String? // پیوند اختیاری با سامانهٔ ثبت‌شده
+  keyPrefix    String    @unique // چند نویسهٔ آغازین کلید برای شناسایی و نمایش
+  keyHash      String    @unique // SHA-256 کلید کامل
+  scopes       String    @default("") // دسترسی‌ها جدا با , — مثل users:read,centers:write
+  rateLimitMin Int       @default(120) // سقف درخواست در دقیقه
+  isActive     Boolean   @default(true)
+  requestCount Int       @default(0) // تعداد کل فراخوانی‌ها
+  lastUsedAt   DateTime?
+  createdById  String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  system ClinicSystem? @relation(fields: [systemId], references: [id], onDelete: SetNull)
+
+  @@index([systemId])
+}
+
+// سرویس بالادست — یک API بیرونی (مربوط به یکی از سامانه‌ها) که از طریق
+// گیت‌وی رز هاب در دسترس سایر سامانه‌ها قرار می‌گیرد.
+model ApiService {
+  id          String    @id @default(cuid())
+  slug        String    @unique // نام کوتاه در مسیر گیت‌وی — /api/gateway/<slug>/...
+  name        String
+  baseUrl     String // نشانی پایهٔ سرویس بالادست
+  description String    @default("")
+  systemId    String? // پیوند اختیاری با سامانهٔ ثبت‌شده
+  authType    String    @default("NONE") // NONE / HEADER / BEARER — نحوهٔ احراز در برابر سرویس بالادست
+  authHeader  String    @default("X-Api-Key") // نام هدر وقتی authType=HEADER
+  authValue   String    @default("") // مقدار هدر یا توکن Bearer سرویس بالادست
+  timeoutMs   Int       @default(15000)
+  isActive    Boolean   @default(true)
+  lastCheckAt DateTime? // آخرین بررسی سلامت
+  checkStatus String    @default("") // نتیجهٔ آخرین بررسی سلامت
+  createdById String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  system ClinicSystem?   @relation(fields: [systemId], references: [id], onDelete: SetNull)
+  routes ApiRoute[]
+  logs   ApiRequestLog[]
+
+  @@index([systemId])
+}
+
+// مسیر گیت‌وی — نگاشت متد + مسیر عمومی به مسیر مقصد در سرویس بالادست
+model ApiRoute {
+  id          String   @id @default(cuid())
+  serviceId   String
+  method      String   @default("GET") // GET / POST / PUT / PATCH / DELETE
+  path        String // الگوی عمومی — مثل /users/:id (بخش سرویس از مسیر حذف شده است)
+  targetPath  String // مسیر مقصد در سرویس بالادست — مثل /api/v1/users/:id
+  scope       String   @default("") // دسترسی لازم از کلید فراخوان — خالی یعنی فقط نیاز به کلید فعال
+  description String   @default("")
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  service ApiService @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  @@unique([serviceId, method, path])
+  @@index([serviceId])
+}
+
+// لاگ درخواست‌های گیت‌وی و وب‌سرویس‌های خارجی — برای پایش و عیب‌یابی
+model ApiRequestLog {
+  id         String   @id @default(cuid())
+  clientKey  String   @default("") // پیشوند کلید فراخوان (بدون افشای کلید کامل)
+  userId     String? // اگر با نشست پنل فراخوانی شده باشد
+  serviceId  String?
+  routeId    String?
+  method     String
+  path       String
+  status     Int      @default(0) // کد پاسخ نهایی
+  durationMs Int      @default(0)
+  ip         String   @default("")
+  error      String   @default("") // پیام خطا در صورت شکست
+  createdAt  DateTime @default(now())
+
+  service ApiService? @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([serviceId])
 }

@@ -30,6 +30,19 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: "سامانه‌ای با این clientId یافت نشد" }, { status: 404 });
     }
 
+    // فرایند تایید اتصال — سامانه‌های در انتظار بررسی، ردشده یا معلق اجازه ورود یکپارچه ندارند
+    if (system.approvalStatus !== "APPROVED") {
+      const reasons: Record<string, string> = {
+        PENDING: "این سامانه هنوز در فرایند تایید اتصال است. پس از تایید مدیر، ورود یکپارچه فعال می‌شود.",
+        REJECTED: "درخواست اتصال این سامانه رد شده است. با تیم فنی رز هاب تماس بگیرید.",
+        SUSPENDED: "اتصال این سامانه موقتاً معلق شده است. با تیم فنی رز هاب تماس بگیرید.",
+      };
+      return NextResponse.json(
+        { error: reasons[system.approvalStatus] || "اتصال این سامانه فعال نیست" },
+        { status: 403 }
+      );
+    }
+
     const user = await getAuthUser(req);
     if (!user) {
       const loginUrl = new URL("/login", req.url);

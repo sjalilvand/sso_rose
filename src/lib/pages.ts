@@ -29,6 +29,7 @@ export const PANEL_PAGES: PageDef[] = [
   { key: "admin.centers", label: "اطلاعات پایهٔ مراکز", href: "/admin/centers", group: "admin" },
   { key: "admin.managements", label: "مدیریت‌های سازمانی", href: "/admin/managements", group: "admin" },
   { key: "admin.systems", label: "مدیریت سامانه‌ها", href: "/admin/systems", group: "admin" },
+  { key: "admin.api-manager", label: "مدیریت API", href: "/admin/api-manager", group: "admin" },
   { key: "admin.audit", label: "گزارش فعالیت‌ها", href: "/admin/audit", group: "admin" },
   { key: "sso-docs", label: "مستندات اتصال SSO", href: "/sso-docs", group: "admin" },
 ];

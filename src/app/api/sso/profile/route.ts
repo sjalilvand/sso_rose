@@ -38,6 +38,11 @@ export async function POST(req: NextRequest) {
       return json({ found: false, error: "سامانه‌ای با این clientId یافت نشد" }, 401);
     }
 
+    // فرایند تایید اتصال — سامانه‌های بدون تایید به استعلام پروفایل دسترسی ندارند
+    if (system.approvalStatus !== "APPROVED") {
+      return json({ found: false, error: "اتصال این سامانه در فرایند تایید نیست یا معلق شده است" }, 403);
+    }
+
     const creds = await ensureSystemCredentials(system.id);
     const a = Buffer.from(creds.clientSecret);
     const b = Buffer.from(clientSecret);

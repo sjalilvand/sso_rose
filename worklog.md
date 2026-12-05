@@ -128,3 +128,25 @@ Work Log:
 Stage Summary:
 - برای اعمال روی سرور: git pull + اجرای update-rosehub.ps1 (db push جدول جدید را می‌سازد؛ داده‌های موجود دست‌نخورده می‌ماند)
 - مراکز قدیمیِ متصل به مدیریت‌ها (centerId) حفظ می‌شوند و به‌صورت خودکار در لینک‌های جدید هم دیده می‌شوند
+
+---
+
+Task ID: API-Manager-1
+Agent: main (Z.ai)
+Task: ویرایش/حذف سامانه، فرایند تایید اتصال، وب‌سرویس‌های عمومی نسخه ۱ و لایه API Manager + گیت‌وی
+
+Work Log:
+- schema.prisma: فیلدهای تایید اتصال در ClinicSystem (approvalStatus/approvalNote/approvedById/approvedAt/lastCheckAt/checkResult) + مدل‌های ApiClient، ApiService، ApiRoute، ApiRequestLog
+- src/lib/api-auth.ts: تولید کلید rh_… (ذخیره هش SHA-256)، احراز Bearer/X-API-Key، scopes شش‌گانه، محدودسازی نرخ در دقیقه، logApiRequest
+- /api/ext/v1: me، users (GET/POST، GET/PATCH/DELETE با شناسه یا کد ملی)، centers (upsert با code)، basic-info، openapi.json — همه با پیام خطای فارسی یکدست
+- /api/gateway/[service]/[[...path]]: احراز کلید (scope gateway:call) یا نشست پنل، تطبیق مسیر با :param، فوروارد با احراز بالادست (NONE/HEADER/BEARER)، هدرهای x-rose-*، لاگ کامل
+- اندپوینت‌های مدیریتی: admin/api-clients، admin/api-services (+check سلامت)، admin/api-routes، admin/api-logs
+- فرایند تایید اتصال: POST /api/systems/[id]/approve (APPROVE/REJECT/SUSPEND/PENDING + یادداشت اجباری در رد/تعلیق) و POST /api/systems/[id]/check؛ الزام در sso/launch و sso/profile اعمال شد؛ ثبت سامانه جدید = PENDING
+- UI: admin/systems ویرایش/حذف/تایید/رد/تعلیق/بررسی اتصال با دیالوگ‌های فارسی؛ صفحه جدید /admin/api-manager (کلیدها، سرویس‌ها، مسیرها، لاگ‌ها، راهنما) + ثبت در pages.ts؛ middleware مسیرهای کلیددار را عمومی کرد
+- رفع باگ: new URL بدون اسلش پایه مسیر بالادست را خراب می‌کرد؛ requireApiKey دوبار شمرده می‌شد؛ skipDuplicates روی SQLite پشتیبانی نمی‌شود
+- تست انتها-به-انتها: سرور واقعی + SQLite؛ ۲۱ سناریو سبز (۴۰۱/۲۰۰/فوروارد گیت‌وی/تایید/تعلیق/صدور کلید/لاگ‌ها)
+- مستندات: docs/api-manager-fa.md + به‌روزرسانی README
+
+Stage Summary:
+- برای اعمال روی سرور: git pull + bun install + npx prisma generate + npx prisma db push + bun run build + pm2 restart rose-hub
+- سامانه‌های موجود با پیش‌فرض APPROVED سازگارند؛ سامانه‌های جدید تا تایید مدیر غیرفعال‌اند

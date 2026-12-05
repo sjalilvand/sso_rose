@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
-import { requireAuth, ApiError, ensureSystemCredentials } from "@/lib/auth";
+import { requireAuth, ApiError, ensureSystemCredentials, audit } from "@/lib/auth";
 import { apiError, json } from "@/lib/api";
 
 /** فهرست سامانه‌ها بر اساس دسترسی کاربر */
@@ -53,9 +53,18 @@ export async function POST(req: NextRequest) {
         icon: body.icon || "Globe",
         color: body.color || "#c2185b",
         connectionLevel: body.connectionLevel || "BASIC",
+        // سامانه جدید تا تایید مدیر کل در فرایند «تایید اتصال» منتظر می‌ماند
+        approvalStatus: "PENDING",
         status: body.status || "در حال بررسی اتصال",
         sortOrder: count + 1,
       },
+    });
+    await audit({
+      userId: user.id,
+      userName: user.name,
+      action: "ثبت سامانه جدید (در انتظار تایید اتصال)",
+      entity: "system",
+      details: `${sys.name} — ${sys.url}`,
     });
     return json({ system: sys }, 201);
   } catch (e) {
