@@ -42,7 +42,7 @@ import {
 } from "lucide-react";
 import { SearchableSelect } from "@/components/searchable-select";
 import { toast } from "sonner";
-import { formatShortJalali, faNum, jalaliToDate } from "@/lib/jalali";
+import { formatShortJalali, faNum, jalaliToDate, jalaliMonthLength } from "@/lib/jalali";
 
 interface T {
   id: string;
@@ -526,11 +526,20 @@ export default function TasksPage() {
   );
 }
 
-/** تبدیل رشته تاریخ شمسی (۱۴۰۴/۰۸/۲۵) به Date با استفاده از تقویم جلالی */
+/** تبدیل رشته تاریخ شمسی (۱۴۰۴/۰۸/۲۵) به ISO Date با اعتبارسنجی تقویم جلالی */
 function jalaliStringToDate(s: string): string | undefined {
-  const cleaned = s.replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).replace(/\//g, "-");
+  const cleaned = s
+    .replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))
+    .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)))
+    .replace(/\//g, "-")
+    .trim();
   const parts = cleaned.split("-").map(Number);
-  if (parts.length !== 3 || parts.some(isNaN)) return undefined;
+  if (parts.length !== 3 || parts.some((n) => !Number.isInteger(n) || Number.isNaN(n))) {
+    return undefined;
+  }
   const [jy, jm, jd] = parts;
+  if (jy < 1300 || jy > 1500 || jm < 1 || jm > 12) return undefined;
+  const maxDay = jalaliMonthLength(jy, jm);
+  if (jd < 1 || jd > maxDay) return undefined;
   return jalaliToDate({ jy, jm, jd }).toISOString();
 }

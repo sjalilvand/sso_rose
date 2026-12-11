@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { timingSafeEqual } from "crypto";
 import { db } from "@/lib/db";
-import { ensureSystemCredentials } from "@/lib/auth";
+import { ensureSystemCredentials, normalizeIdentifier } from "@/lib/auth";
 import { apiError, json } from "@/lib/api";
 
 /**
@@ -27,7 +27,7 @@ export async function POST(req: NextRequest) {
     const body = await req.json().catch(() => null);
     const clientId = String(body?.clientId ?? "").trim();
     const clientSecret = String(body?.clientSecret ?? "").trim();
-    const username = String(body?.username ?? "").trim().toLowerCase();
+    const username = normalizeIdentifier(String(body?.username ?? ""));
 
     if (!clientId || !clientSecret || !username) {
       return json({ found: false, error: "پارامترهای clientId/clientSecret/username الزامی است" }, 400);

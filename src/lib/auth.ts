@@ -236,24 +236,78 @@ export function hashToken(t: string): string {
   return createHash("sha256").update(t).digest("hex");
 }
 
-// ---------- رمز یکبار مصرف دومرحله‌ای (نمایشی) ----------
+// ---------- رمز یکبار مصرف دومرحله‌ای (ذخیره‌شده در دیتابیس) ----------
 
-const otpStore = new Map<string, { code: string; expiresAt: number }>();
+const OTP_TTL_MS = 3 * 60 * 1000;
+const OTP_PREFIX = "otp:";
+const otpMemoryFallback = new Map<string, { code: string; expiresAt: number }>();
 
-export function generateOTP(userId: string): string {
+function otpTokenHash(userId: string, code: string): string {
+  return `${OTP_PREFIX}${hashToken(`${userId}:${code}`)}`;
+}
+
+export async function generateOTP(userId: string): Promise<string> {
   const code = String(Math.floor(100000 + Math.random() * 900000));
-  otpStore.set(userId, { code, expiresAt: Date.now() + 3 * 60 * 1000 });
+  const expiresAt = new Date(Date.now() + OTP_TTL_MS);
+
+  try {
+    await db.passwordResetToken.updateMany({
+      where: {
+        userId,
+        usedAt: null,
+        tokenHash: { startsWith: OTP_PREFIX },
+      },
+      data: { usedAt: new Date() },
+    });
+
+    await db.passwordResetToken.create({
+      data: {
+        userId,
+        code,
+        tokenHash: otpTokenHash(userId, code),
+        expiresAt,
+      },
+    });
+  } catch {
+    otpMemoryFallback.set(userId, { code, expiresAt: expiresAt.getTime() });
+  }
+
   return code;
 }
 
-export function verifyOTP(userId: string, code: string): boolean {
-  const rec = otpStore.get(userId);
-  if (!rec) return false;
-  if (Date.now() > rec.expiresAt) {
-    otpStore.delete(userId);
-    return false;
+export async function verifyOTP(userId: string, rawCode: string): Promise<boolean> {
+  const normalizedCode = normalizeIdentifier(rawCode).replace(/[^0-9]/g, "");
+  if (!/^\d{6}$/.test(normalizedCode)) return false;
+
+  try {
+    const now = new Date();
+    const record = await db.passwordResetToken.findFirst({
+      where: {
+        userId,
+        code: normalizedCode,
+        usedAt: null,
+        tokenHash: { startsWith: OTP_PREFIX },
+        expiresAt: { gt: now },
+      },
+      orderBy: { expiresAt: "desc" },
+    });
+
+    if (!record) return false;
+
+    const updated = await db.passwordResetToken.updateMany({
+      where: { id: record.id, usedAt: null },
+      data: { usedAt: now },
+    });
+    return updated.count > 0;
+  } catch {
+    const rec = otpMemoryFallback.get(userId);
+    if (!rec) return false;
+    if (Date.now() > rec.expiresAt) {
+      otpMemoryFallback.delete(userId);
+      return false;
+    }
+    if (rec.code !== normalizedCode) return false;
+    otpMemoryFallback.delete(userId);
+    return true;
   }
-  if (rec.code !== code) return false;
-  otpStore.delete(userId);
-  return true;
 }

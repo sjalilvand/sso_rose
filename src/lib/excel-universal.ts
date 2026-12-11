@@ -34,18 +34,34 @@ export interface ColumnProfile {
   dateMin?: string; dateMax?: string;
 }
 
+export interface TruncationInfo {
+  rowsTruncated: boolean;
+  keptRows: number;
+  sourceRows: number;
+  colsTruncated: boolean;
+  keptCols: number;
+  sourceCols: number;
+}
+
 export interface UniversalSheetData {
   name: string;
   columns: UniversalColumn[];
   rows: Array<Record<string, unknown>>;
   profile: ColumnProfile[];
   totalRows: number; // قبل از سقف
+  truncated?: boolean;
+  truncation?: TruncationInfo;
+  warnings?: string[];
 }
 
 export interface UniversalParsed {
   sheets: UniversalSheetData[];
   activeSheet: string;
   nRowsTotal: number;
+  sheetsTruncated?: boolean;
+  totalSheetsInWorkbook?: number;
+  keptSheetsCount?: number;
+  warnings?: string[];
 }
 
 const MAX_SHEETS = 5;
@@ -220,10 +236,9 @@ function parseSheet(name: string, ws: XLSX.WorkSheet): UniversalSheetData | null
   if (!raw.length) return null;
   const H = findHeaderRow(raw);
   const headerCells = (raw[H] || []).map(cellToStr);
-  const width = Math.min(
-    Math.max(...raw.map((r) => (r || []).length), 0),
-    MAX_COLS
-  );
+  const maxRowWidth = Math.max(...raw.map((r) => (r || []).length), 0);
+  const colsTruncated = maxRowWidth > MAX_COLS;
+  const width = Math.min(maxRowWidth, MAX_COLS);
   if (width === 0) return null;
 
   // نام ستون‌ها
@@ -231,21 +246,28 @@ function parseSheet(name: string, ws: XLSX.WorkSheet): UniversalSheetData | null
   const colNames: string[] = [];
   for (let c = 0; c < width; c++) colNames.push(uniqueName(seen, headerCells[c] || `ستون ${c + 1}`, c));
 
-  // سطرهای خام
+  // سطرهای خام (شمارش کل سطرهای غیرخالی برای تشخیص دقیق برش‌خوردگی)
   const rawRows: Array<Record<string, unknown>> = [];
+  let nonEmptyRowCount = 0;
   for (let i = H + 1; i < raw.length; i++) {
     const r = raw[i] || [];
-    const obj: Record<string, unknown> = {};
     let filled = 0;
-    for (let c = 0; c < width; c++) {
+    for (let c = 0; c < maxRowWidth; c++) {
       const v = r[c];
       if (v !== "" && v !== null && v !== undefined) filled++;
-      obj[colNames[c]] = v instanceof Date ? v : v;
     }
-    if (filled > 0) rawRows.push(obj);
-    if (rawRows.length >= 20000) break; // نمونه‌برداری برای تشخیص نوع — سقف بالا
+    if (filled === 0) continue;
+    nonEmptyRowCount++;
+    if (rawRows.length < 20000) {
+      const obj: Record<string, unknown> = {};
+      for (let c = 0; c < width; c++) {
+        const v = r[c];
+        obj[colNames[c]] = v instanceof Date ? v : v;
+      }
+      rawRows.push(obj);
+    }
   }
-  if (!rawRows.length) return null;
+  if (!rawRows.length || nonEmptyRowCount === 0) return null;
 
   // تشخیص نوع ستون‌ها (نمونه ۵۰۰ مقدار)
   const types: ColType[] = colNames.map((_, c) => {
@@ -275,8 +297,36 @@ function parseSheet(name: string, ws: XLSX.WorkSheet): UniversalSheetData | null
 
   const columns: UniversalColumn[] = colNames.map((name, c) => ({ name, type: types[c] }));
   const profile = columns.map((col) => profileColumn(col.name, col.type, rows.map((r) => r[col.name])));
+  const rowsTruncated = nonEmptyRowCount > rows.length;
+  const warnings: string[] = [];
+  if (rowsTruncated) {
+    warnings.push(
+      `در شیت «${name}» از ${nonEmptyRowCount} ردیف دارای داده، ${rows.length} ردیف نخست ذخیره شده است (سقف ${MAX_ROWS} ردیف).`
+    );
+  }
+  if (colsTruncated) {
+    warnings.push(
+      `در شیت «${name}» از ${maxRowWidth} ستون، ${width} ستون نخست خوانده شده است (سقف ${MAX_COLS} ستون).`
+    );
+  }
 
-  return { name, columns, rows, profile, totalRows: rawRows.length };
+  return {
+    name,
+    columns,
+    rows,
+    profile,
+    totalRows: nonEmptyRowCount,
+    truncated: rowsTruncated || colsTruncated,
+    truncation: {
+      rowsTruncated,
+      keptRows: rows.length,
+      sourceRows: nonEmptyRowCount,
+      colsTruncated,
+      keptCols: width,
+      sourceCols: maxRowWidth,
+    },
+    warnings,
+  };
 }
 
 /** پارس کامل فایل — همهٔ شیت‌ها */
@@ -295,19 +345,35 @@ export function parseUniversalWorkbook(buf: ArrayBuffer | Uint8Array, fileName: 
   }
   // فقط ۵ شیت بزرگ را پارس می‌کنیم
   scored.sort((a, b) => b.size - a.size);
+  const candidateSheets = scored.slice(0, MAX_SHEETS);
   const sheets: UniversalSheetData[] = [];
-  for (const s of scored.slice(0, MAX_SHEETS)) {
+  for (const s of candidateSheets) {
     const d = parseSheet(s.name, wb.Sheets[s.name]);
     if (d && d.rows.length) sheets.push(d);
   }
   if (!sheets.length) {
     throw new Error("هیچ داده‌ای در این فایل پیدا نشد — فایل خالی یا ناخواناست");
   }
+  const sheetsTruncated = scored.length > MAX_SHEETS;
+  const skippedSheetNames = sheetsTruncated ? scored.slice(MAX_SHEETS).map((s) => s.name) : [];
+  const warnings: string[] = [];
+  if (sheetsTruncated) {
+    warnings.push(
+      `فایل «${fileName}» دارای ${scored.length} شیت است و فقط ${MAX_SHEETS} شیت بزرگ‌تر پارس شدند (شیت‌های نادیده‌گرفته‌شده: ${skippedSheetNames.join("، ")}).`
+    );
+  }
+  for (const sh of sheets) {
+    if (sh.warnings?.length) warnings.push(...sh.warnings);
+  }
   sheets.sort((a, b) => b.rows.length * Math.max(1, b.columns.length) - a.rows.length * Math.max(1, a.columns.length));
   return {
     sheets,
     activeSheet: sheets[0].name,
     nRowsTotal: sheets.reduce((a, s) => a + s.totalRows, 0),
+    sheetsTruncated,
+    totalSheetsInWorkbook: scored.length,
+    keptSheetsCount: sheets.length,
+    warnings,
   };
 }
 

@@ -46,6 +46,16 @@ interface SheetPayload {
     top?: Array<{ value: string; count: number }>; dateMin?: string; dateMax?: string;
   }>;
   totalRows: number;
+  truncated?: boolean;
+  truncation?: {
+    rowsTruncated: boolean;
+    keptRows: number;
+    sourceRows: number;
+    colsTruncated: boolean;
+    keptCols: number;
+    sourceCols: number;
+  };
+  warnings?: string[];
 }
 interface DatasetMeta {
   id: string; name: string; sheetNames: string[]; activeSheet: string;
@@ -945,8 +955,31 @@ export function UniversalDashboard() {
             </Button>
             <span className="text-xs text-muted-foreground ms-auto">
               {faNum(filteredRows.length)} ردیف فیلترشده از {faNum(sheet.rows.length)}
+              {sheet.totalRows > sheet.rows.length ? ` (از ${faNum(sheet.totalRows)} ردیف فایل)` : ""}
             </span>
           </div>
+
+          {(sheet.warnings?.length || sheet.totalRows > sheet.rows.length || sheets.length >= 5) && (
+            <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-900 dark:text-amber-200 space-y-1">
+              <p className="font-bold">هشدار محدودیت پردازش فایل اکسل (برش داده جهت حفظ کارایی)</p>
+              {sheet.warnings?.length ? (
+                sheet.warnings.map((w, idx) => <p key={idx}>• {faNum(w)}</p>)
+              ) : (
+                <>
+                  {sheet.totalRows > sheet.rows.length && (
+                    <p>
+                      • در شیت «{sheet.name}» از {faNum(sheet.totalRows)} ردیف، {faNum(sheet.rows.length)} ردیف نخست برای نمایش و تحلیل بارگذاری شده است.
+                    </p>
+                  )}
+                  {sheets.length >= 5 && (
+                    <p>
+                      • حداکثر ۵ شیت بزرگ‌تر هر فایل در مجموعه‌داده نگهداری می‌شود؛ در صورت وجود شیت‌های بیشتر، فایل را به مجموعه‌داده‌های جداگانه تقسیم کنید.
+                    </p>
+                  )}
+                </>
+              )}
+            </div>
+          )}
 
           {/* فیلترهای فعال + شاخص‌های فعال */}
           {(Object.keys(filters).length > 0 || activeRows.length > 0 || activeAgg.length > 0) && (

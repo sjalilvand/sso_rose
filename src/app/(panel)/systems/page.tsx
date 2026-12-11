@@ -2,9 +2,11 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { motion } from "framer-motion";
 import { api } from "@/lib/client";
 import { SystemIcon } from "@/components/panel/system-icon";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Interactive3DCard } from "@/components/panel/card-3d";
+import { CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -17,7 +19,6 @@ import {
 } from "@/components/ui/dialog";
 import {
   ExternalLink,
-  RefreshCw,
   ShieldAlert,
   Signal,
   Info,
@@ -25,9 +26,9 @@ import {
   Database,
   ArrowUpRight,
   BookOpen,
+  Sparkles,
 } from "lucide-react";
 import { toast } from "sonner";
-import { faNum } from "@/lib/jalali";
 
 interface Sys {
   id: string;
@@ -73,12 +74,12 @@ export default function SystemsPage() {
     load();
   }, [load]);
 
-  // بازشدن خودکار کارت سامانه از داشبورد
   useEffect(() => {
     const id = searchParams.get("open");
     if (id && systems.length > 0 && !launching) {
       launch(id);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams, systems]);
 
   async function launch(id: string) {
@@ -108,9 +109,9 @@ export default function SystemsPage() {
 
   return (
     <div className="max-w-7xl mx-auto space-y-6">
-      <div className="rounded-2xl border bg-card p-5 md:p-6 animate-fade-up">
+      <div className="rounded-3xl border bg-card/85 backdrop-blur-md p-5 md:p-6 shadow-lg animate-fade-up flash-sweep">
         <h1 className="text-xl md:text-2xl font-bold flex items-center gap-2">
-          <GridIcon />
+          <Sparkles className="size-6 text-primary" />
           سامانه‌های مجموعه رز سفید
         </h1>
         <p className="text-sm text-muted-foreground mt-2 leading-7">
@@ -119,11 +120,11 @@ export default function SystemsPage() {
           رز هاب را فراهم می‌کند (نیازمند API سامانه مقصد).
         </p>
         <div className="flex items-center gap-2 mt-3 text-xs text-muted-foreground flex-wrap">
-          <Info className="size-3.5" />
+          <Info className="size-3.5 text-primary" />
           توکن ورود یکپارچه ۵ دقیقه اعتبار دارد و هر بار ورود، در گزارش فعالیت‌ها ثبت می‌شود.
           <a
             href="/sso-docs"
-            className="inline-flex items-center gap-1 text-primary hover:underline"
+            className="inline-flex items-center gap-1 text-primary hover:underline font-medium"
           >
             <BookOpen className="size-3.5" />
             مستندات اتصال SSO برای تیم‌های فنی
@@ -131,98 +132,116 @@ export default function SystemsPage() {
         </div>
       </div>
 
-      <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-4">
-        {systems.map((s) => (
-          <Card key={s.id} className="system-card overflow-hidden border-border/70">
-            <div className="h-1.5 w-full" style={{ backgroundColor: s.color }} />
-            <CardHeader className="pb-2">
-              <div className="flex items-start justify-between">
-                <div className="flex items-center gap-3">
-                  <SystemIcon name={s.icon} color={s.color} className="size-11" />
-                  <div>
-                    <CardTitle className="text-base">{s.name}</CardTitle>
-                    <CardDescription dir="ltr" className="text-[11px] text-right mt-0.5 font-mono">
-                      {s.url.replace(/^https?:\/\//, "")}
-                    </CardDescription>
+      <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-5">
+        {systems.map((s, idx) => (
+          <motion.div
+            key={s.id}
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.35, delay: idx * 0.06 }}
+          >
+            <Interactive3DCard glowColor={`${s.color}38`} maxTilt={8} className="overflow-hidden">
+              <div
+                className="h-2 w-full"
+                style={{
+                  background: `linear-gradient(90deg, ${s.color}, ${s.color}88)`,
+                  boxShadow: `0 2px 12px ${s.color}66`,
+                }}
+              />
+              <CardHeader className="pb-2">
+                <div className="flex items-start justify-between">
+                  <div className="flex items-center gap-3.5">
+                    <div className="transition-transform duration-300 group-hover:scale-110 group-hover:rotate-3">
+                      <SystemIcon name={s.icon} color={s.color} className="size-11" />
+                    </div>
+                    <div>
+                      <CardTitle className="text-base font-bold">{s.name}</CardTitle>
+                      <CardDescription dir="ltr" className="text-[11px] text-right mt-0.5 font-mono">
+                        {s.url.replace(/^https?:\/\//, "")}
+                      </CardDescription>
+                    </div>
                   </div>
                 </div>
-              </div>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <p className="text-xs text-muted-foreground leading-6 min-h-10">{s.description}</p>
+              </CardHeader>
+              <CardContent className="space-y-3.5">
+                <p className="text-xs text-muted-foreground leading-6 min-h-10">{s.description}</p>
 
-              {/* آمار اتصال پیشرفته */}
-              {s.metrics.length > 0 && (
-                <div className="grid grid-cols-2 gap-2">
-                  {s.metrics.slice(0, 2).map((m) => (
-                    <div key={m.id} className="rounded-lg bg-muted/60 px-2.5 py-1.5">
-                      <p className="text-[10px] text-muted-foreground">{m.label}</p>
-                      <p className="text-sm font-bold" style={{ color: s.color }}>
-                        {m.value}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              <div className="flex items-center gap-2 flex-wrap text-[10px]">
-                <Badge variant="secondary" className="gap-1">
-                  {s.connectionLevel === "ADVANCED" ? (
-                    <>
-                      <Database className="size-3" /> اتصال پیشرفته
-                    </>
-                  ) : (
-                    <>
-                      <ExternalLink className="size-3" /> اتصال پایه
-                    </>
-                  )}
-                </Badge>
-                <Badge
-                  variant="secondary"
-                  className="gap-1"
-                  style={{
-                    color: s.status === "متصل" ? "#0f766e" : "#d97706",
-                    backgroundColor: s.status === "متصل" ? "#e0f2f1" : "#fef3c7",
-                  }}
-                >
-                  <Signal className="size-3" /> {s.status}
-                </Badge>
-                {!s.hasAccess && (
-                  <Badge variant="secondary" className="gap-1 text-muted-foreground">
-                    <ShieldAlert className="size-3" /> بدون مجوز
-                  </Badge>
+                {s.metrics.length > 0 && (
+                  <div className="grid grid-cols-2 gap-2">
+                    {s.metrics.slice(0, 2).map((m) => (
+                      <div key={m.id} className="rounded-xl bg-muted/60 border px-3 py-2">
+                        <p className="text-[10px] text-muted-foreground">{m.label}</p>
+                        <p className="text-sm font-bold" style={{ color: s.color }}>
+                          {m.value}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
                 )}
-              </div>
 
-              <div className="flex gap-2">
-                <Button
-                  className="flex-1"
-                  size="sm"
-                  disabled={!s.hasAccess || launching === s.id}
-                  onClick={() => launch(s.id)}
-                >
-                  {launching === s.id ? (
-                    <Loader2 className="size-4 animate-spin" />
-                  ) : (
-                    <>
-                      ورود با رز هاب <ArrowUpRight className="size-4" />
-                    </>
+                <div className="flex items-center gap-2 flex-wrap text-[10px]">
+                  <Badge variant="secondary" className="gap-1">
+                    {s.connectionLevel === "ADVANCED" ? (
+                      <>
+                        <Database className="size-3" /> اتصال پیشرفته
+                      </>
+                    ) : (
+                      <>
+                        <ExternalLink className="size-3" /> اتصال پایه
+                      </>
+                    )}
+                  </Badge>
+                  <Badge
+                    variant="secondary"
+                    className="gap-1"
+                    style={{
+                      color: s.status === "متصل" ? "#0f766e" : "#d97706",
+                      backgroundColor: s.status === "متصل" ? "#e0f2f1" : "#fef3c7",
+                    }}
+                  >
+                    <Signal className="size-3" /> {s.status}
+                  </Badge>
+                  {!s.hasAccess && (
+                    <Badge variant="secondary" className="gap-1 text-muted-foreground">
+                      <ShieldAlert className="size-3" /> بدون مجوز
+                    </Badge>
                   )}
-                </Button>
-                <Button variant="outline" size="sm" asChild>
-                  <a href={s.url} target="_blank" rel="noopener noreferrer">
-                    <ExternalLink className="size-4" />
-                  </a>
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
+                </div>
+
+                <div className="flex gap-2 pt-1">
+                  <Button
+                    className="flex-1 rounded-xl font-semibold shadow-md flash-sweep"
+                    style={
+                      s.hasAccess
+                        ? { backgroundColor: s.color, color: "#fff" }
+                        : undefined
+                    }
+                    size="sm"
+                    disabled={!s.hasAccess || launching === s.id}
+                    onClick={() => launch(s.id)}
+                  >
+                    {launching === s.id ? (
+                      <Loader2 className="size-4 animate-spin" />
+                    ) : (
+                      <>
+                        ورود با رز هاب <ArrowUpRight className="size-4" />
+                      </>
+                    )}
+                  </Button>
+                  <Button variant="outline" size="sm" className="rounded-xl" asChild>
+                    <a href={s.url} target="_blank" rel="noopener noreferrer">
+                      <ExternalLink className="size-4" />
+                    </a>
+                  </Button>
+                </div>
+              </CardContent>
+            </Interactive3DCard>
+          </motion.div>
         ))}
       </div>
 
-      {/* نتیجه SSO */}
       <Dialog open={!!ssoResult} onOpenChange={(v) => !v && setSsoResult(null)}>
-        <DialogContent className="sm:max-w-md" dir="rtl">
+        <DialogContent className="sm:max-w-md rounded-2xl" dir="rtl">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <ExternalLink className="size-5 text-primary" />
@@ -255,7 +274,7 @@ export default function SystemsPage() {
                 </code>
               </div>
             </div>
-            <Button className="w-full" asChild>
+            <Button className="w-full rounded-xl flash-auto" asChild>
               <a href={ssoResult?.launchUrl} target="_blank" rel="noopener noreferrer">
                 ادامه و رفتن به {ssoResult?.systemName} <ArrowUpRight className="size-4" />
               </a>
@@ -264,9 +283,8 @@ export default function SystemsPage() {
         </DialogContent>
       </Dialog>
 
-      {/* خطای دسترسی */}
       <Dialog open={!!noAccess} onOpenChange={(v) => !v && setNoAccess(null)}>
-        <DialogContent className="sm:max-w-sm" dir="rtl">
+        <DialogContent className="sm:max-w-sm rounded-2xl" dir="rtl">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-destructive">
               <ShieldAlert className="size-5" /> دسترسی مجاز نیست
@@ -280,8 +298,4 @@ export default function SystemsPage() {
       </Dialog>
     </div>
   );
-}
-
-function GridIcon() {
-  return <span className="inline-block size-2.5 rounded-sm bg-primary" aria-hidden />;
 }

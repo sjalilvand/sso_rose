@@ -50,11 +50,11 @@ export function apiKeyFromRequest(req: Request): string | null {
   return null;
 }
 
-// ---------- محدودسازی نرخ (in-memory — در هر نمونه سرور) ----------
+// ---------- محدودسازی نرخ (اشتراکی در پایگاه‌داده + پشتیبان درون‌حافظه‌ای) ----------
 
 const rateMap = new Map<string, { count: number; resetAt: number }>();
 
-function checkRateLimit(keyId: string, limitPerMin: number): boolean {
+function checkMemoryRateLimit(keyId: string, limitPerMin: number): boolean {
   const now = Date.now();
   let rec = rateMap.get(keyId);
   if (!rec || now > rec.resetAt) {
@@ -63,6 +63,22 @@ function checkRateLimit(keyId: string, limitPerMin: number): boolean {
   }
   rec.count += 1;
   return rec.count <= limitPerMin;
+}
+
+async function checkRateLimit(client: ApiClient): Promise<boolean> {
+  const limitPerMin = client.rateLimitMin > 0 ? client.rateLimitMin : 120;
+  const windowStart = new Date(Date.now() - 60_000);
+  try {
+    const recentCount = await db.apiRequestLog.count({
+      where: {
+        clientKey: client.keyPrefix,
+        createdAt: { gte: windowStart },
+      },
+    });
+    return recentCount + 1 <= limitPerMin;
+  } catch {
+    return checkMemoryRateLimit(client.id, limitPerMin);
+  }
 }
 
 // ---------- احراز کلید ----------
@@ -84,7 +100,7 @@ export async function requireApiKey(req: Request, scope = ""): Promise<ApiKeyUse
   if (!client) throw new ApiError("کلید API نامعتبر است", 401);
   if (!client.isActive) throw new ApiError("این کلید API غیرفعال است", 403);
 
-  if (!checkRateLimit(client.id, client.rateLimitMin)) {
+  if (!(await checkRateLimit(client))) {
     throw new ApiError(`محدودیت نرخ فراخوانی: سقف ${client.rateLimitMin} درخواست در دقیقه`, 429);
   }
 

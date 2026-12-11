@@ -30,14 +30,39 @@ function matchRoute(pattern: string, segments: string[]): boolean {
   return true;
 }
 
-/** جایگزینی پارامترهای :p در مسیر مقصد با مقادیر واقعی */
+function escapeRegExp(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/**
+ * جایگزینی دقیق پارامترهای :p در مسیر مقصد با مقادیر واقعی
+ * (جلوگیری از تداخل نام‌های هم‌نام/پیشوندی مثل :id و :idNumber و جایگزینی همهٔ نمونه‌ها)
+ */
 function fillTarget(target: string, pattern: string, segments: string[]): string {
   const parts = pattern.split("/").filter(Boolean);
   let out = target;
   for (let i = 0; i < parts.length; i++) {
-    if (parts[i].startsWith(":")) out = out.replace(parts[i], encodeURIComponent(segments[i] ?? ""));
+    const param = parts[i];
+    if (!param.startsWith(":")) continue;
+    const encoded = encodeURIComponent(segments[i] ?? "");
+    const re = new RegExp(`${escapeRegExp(param)}(?=(?:[/?&#]|$))`, "g");
+    out = out.replace(re, encoded);
   }
   return out;
+}
+
+/**
+ * ساخت URL نهایی سرویس بالادست به‌گونه‌ای که اگر targetPath با / شروع شود،
+ * ریشه دامنه را جایگزین مسیر پایه چندبخشی نکند مگر آنکه نشانی کامل http/https باشد.
+ */
+function resolveUpstreamUrl(baseUrl: string, resolvedTarget: string): URL {
+  const trimmedTarget = resolvedTarget.trim();
+  if (/^https?:\/\//i.test(trimmedTarget)) {
+    return new URL(trimmedTarget);
+  }
+  const normalizedBase = baseUrl.endsWith("/") ? baseUrl : `${baseUrl}/`;
+  const relativeTarget = trimmedTarget.replace(/^\/+/, "");
+  return new URL(relativeTarget, normalizedBase);
 }
 
 async function handle(req: NextRequest, ctx: { params: Promise<{ service: string; path?: string[] }> }) {
@@ -85,10 +110,10 @@ async function handle(req: NextRequest, ctx: { params: Promise<{ service: string
     }
 
     // ---------- ساخت درخواست بالادست ----------
-    // پایه باید با اسلش پایان‌یابد وگرنه new URL آخرین بخش پایه را جایگزین می‌کند
-    // (مثل http://host/api/ext/v1 + users → http://host/api/ext/users)
-    const base = service.baseUrl.endsWith("/") ? service.baseUrl : `${service.baseUrl}/`;
-    const targetUrl = new URL(fillTarget(route.targetPath, route.path, pathSegments), base);
+    const targetUrl = resolveUpstreamUrl(
+      service.baseUrl,
+      fillTarget(route.targetPath, route.path, pathSegments)
+    );
     req.nextUrl.searchParams.forEach((v, k) => targetUrl.searchParams.set(k, v));
 
     const headers = new Headers();
@@ -148,7 +173,7 @@ async function handle(req: NextRequest, ctx: { params: Promise<{ service: string
       e instanceof ApiError
         ? e.message
         : e instanceof Error && /timeout|aborted/i.test(e.message)
-          ? `سرویس بالادست در مهلت ${15000} میلی‌ثانیه پاسخ نداد`
+          ? `سرویس بالادست در مهلت ${service?.timeoutMs || 15000} میلی‌ثانیه پاسخ نداد`
           : "خطا در ارتباط با سرویس بالادست";
 
     const errMessage = e instanceof Error ? e.message : message;

@@ -66,7 +66,7 @@ export async function POST(req: NextRequest) {
           { status: 200 }
         );
       }
-      if (!verifyOTP(user.id, otpCode)) {
+      if (!(await verifyOTP(user.id, otpCode))) {
         throw new ApiError("کد تأیید نامعتبر یا منقضی است", 401);
       }
     }

@@ -18,6 +18,18 @@ import {
  * نباشد، به صفحه ورود رز هاب با پارامتر next برمی‌گردد تا پس از ورود،
  * همین مسیر ادامه یابد (تجربه «یک یوزر و پسورد برای همه سامانه‌ها»).
  */
+function parseTargetUrl(rawUrl: string): URL | null {
+  try {
+    const parsed = new URL(rawUrl.trim());
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
 export async function GET(req: NextRequest) {
   try {
     const clientId = req.nextUrl.searchParams.get("clientId")?.trim();
@@ -40,6 +52,14 @@ export async function GET(req: NextRequest) {
       return NextResponse.json(
         { error: reasons[system.approvalStatus] || "اتصال این سامانه فعال نیست" },
         { status: 403 }
+      );
+    }
+
+    const target = parseTargetUrl(system.url);
+    if (!target) {
+      return NextResponse.json(
+        { error: "نشانی مقصد سامانه معتبر نیست؛ لطفاً نشانی سامانه را در پنل مدیریت بررسی کنید." },
+        { status: 400 }
       );
     }
 
@@ -90,7 +110,6 @@ export async function GET(req: NextRequest) {
       ip: ipFromRequest(req),
     });
 
-    const target = new URL(system.url);
     target.searchParams.set("sso_token", token);
     return NextResponse.redirect(target.toString(), 302);
   } catch (e) {

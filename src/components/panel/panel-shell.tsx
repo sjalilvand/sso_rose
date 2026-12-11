@@ -69,6 +69,68 @@ const TYPE_LABELS: Record<string, string> = {
   event: "رویداد",
 };
 
+function PaletteSwitcher() {
+  const [palette, setPalette] = React.useState<string>("rose");
+
+  React.useEffect(() => {
+    const saved = typeof window !== "undefined" ? localStorage.getItem("rose-hub-palette") : null;
+    if (saved) {
+      setPalette(saved);
+      document.documentElement.setAttribute("data-palette", saved);
+    }
+  }, []);
+
+  function applyPalette(p: string) {
+    setPalette(p);
+    localStorage.setItem("rose-hub-palette", p);
+    if (p === "rose") {
+      document.documentElement.removeAttribute("data-palette");
+    } else {
+      document.documentElement.setAttribute("data-palette", p);
+    }
+  }
+
+  const options = [
+    { id: "rose", label: "یاقوتی رز", dot: "bg-rose-600" },
+    { id: "emerald", label: "زمردی فیروزه‌ای", dot: "bg-teal-600" },
+    { id: "royal", label: "کهکشانی بنفش", dot: "bg-violet-600" },
+    { id: "amber", label: "طلایی کهربایی", dot: "bg-amber-500" },
+  ];
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="outline"
+          size="sm"
+          className="h-9 gap-1.5 rounded-xl border-primary/25 bg-background/75 backdrop-blur px-2.5 text-xs"
+          title="تغییر طیف رنگی و افکت نوری"
+        >
+          <span className="size-2.5 rounded-full bg-gradient-to-tr from-[var(--rose-brand)] to-[var(--jade-brand)] animate-pulse" />
+          <span className="hidden xl:inline">طیف رنگی</span>
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-44" dir="rtl">
+        <DropdownMenuLabel className="text-xs">انتخاب طیف رنگی سامانه</DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        {options.map((opt) => (
+          <DropdownMenuItem
+            key={opt.id}
+            onClick={() => applyPalette(opt.id)}
+            className="flex items-center justify-between text-xs cursor-pointer"
+          >
+            <span className="flex items-center gap-2">
+              <span className={`size-2.5 rounded-full ${opt.dot}`} />
+              {opt.label}
+            </span>
+            {palette === opt.id && <span className="text-primary font-bold">✓</span>}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 function GlobalSearch() {
   const [open, setOpen] = React.useState(false);
   const [q, setQ] = React.useState("");
@@ -491,12 +553,13 @@ export function PanelShell({ children }: { children: React.ReactNode }) {
       </Sidebar>
 
       <SidebarInset>
-        <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b bg-background/80 backdrop-blur px-4">
+        <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-primary/15 bg-background/75 backdrop-blur-xl shadow-[0_6px_24px_-12px_var(--glow-primary)] px-4">
           <SidebarTrigger className="lg:hidden" aria-label="بازکردن منو" />
           <div className="hidden md:block text-sm text-muted-foreground">{formatFullJalali(new Date())}</div>
           <div className="ms-auto flex items-center gap-1.5">
             <GlobalSearch />
             <NotificationsMenu />
+            <PaletteSwitcher />
             <ThemeToggle />
             <ProfileMenu />
           </div>

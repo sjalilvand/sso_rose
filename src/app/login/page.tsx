@@ -3,15 +3,17 @@
 import { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
+import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { InputOTP, InputOTPGroup, InputOTPSlot, InputOTPSeparator } from "@/components/ui/input-otp";
-import { Loader2, Lock, User, ShieldCheck, Smartphone, QrCode } from "lucide-react";
+import { Loader2, Lock, User, ShieldCheck, Smartphone, QrCode, Sparkles, Zap } from "lucide-react";
 import { toast } from "sonner";
 import Image from "next/image";
 import QRCode from "qrcode";
+import { Interactive3DCard } from "@/components/panel/card-3d";
 
 function LoginForm() {
   const router = useRouter();
@@ -69,15 +71,15 @@ function LoginForm() {
     <form onSubmit={submit} className="space-y-4">
       <div className="space-y-2">
         <Label htmlFor="email">ایمیل سازمانی یا کد ملی</Label>
-        <div className="relative">
-          <User className="absolute right-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+        <div className="relative group">
+          <User className="absolute right-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
           <Input
             id="email"
             type="text"
             dir="ltr"
             autoComplete="username"
             placeholder="name@rose.ir یا کد ملی"
-            className="pr-9 text-left"
+            className="pr-9 text-left h-11 rounded-xl bg-background/70 backdrop-blur transition-all focus:ring-2 focus:ring-primary/30"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             required
@@ -86,15 +88,15 @@ function LoginForm() {
       </div>
       <div className="space-y-2">
         <Label htmlFor="password">رمز عبور</Label>
-        <div className="relative">
-          <Lock className="absolute right-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+        <div className="relative group">
+          <Lock className="absolute right-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
           <Input
             id="password"
             type="password"
             dir="ltr"
             autoComplete="current-password"
             placeholder="••••••••"
-            className="pr-9 text-left"
+            className="pr-9 text-left h-11 rounded-xl bg-background/70 backdrop-blur transition-all focus:ring-2 focus:ring-primary/30"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required
@@ -131,11 +133,21 @@ function LoginForm() {
         </div>
       )}
 
-      <Button type="submit" className="w-full h-11 text-base" disabled={loading}>
-        {loading ? <Loader2 className="size-5 animate-spin" /> : "ورود به رز هاب"}
+      <Button
+        type="submit"
+        className="w-full h-11 text-base rounded-xl font-bold bg-gradient-to-l from-[#c2185b] to-[#9c1449] hover:from-[#ad1457] hover:to-[#880e4f] shadow-lg shadow-rose-600/25 flash-auto"
+        disabled={loading}
+      >
+        {loading ? (
+          <Loader2 className="size-5 animate-spin" />
+        ) : (
+          <span className="flex items-center gap-2">
+            ورود به رز هاب <Zap className="size-4" />
+          </span>
+        )}
       </Button>
 
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-2 text-sm">
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-2 text-sm pt-1">
         <Link href="/register" className="text-primary hover:underline font-medium">
           حساب ندارید؟ ثبت‌نام
         </Link>
@@ -147,7 +159,6 @@ function LoginForm() {
   );
 }
 
-/** کارت QR — با موبایل اسکن شود و مستقیم صفحهٔ ورود رز هاب باز شود */
 function QrPanel() {
   const [qr, setQr] = useState<string>("");
 
@@ -164,21 +175,27 @@ function QrPanel() {
   }, []);
 
   return (
-    <Card className="border-border/60 shadow-lg shadow-rose-100/40 dark:shadow-none w-full max-w-md">
+    <Interactive3DCard
+      className="w-full max-w-md border-rose-200/70 dark:border-rose-900/40"
+      glowColor="rgba(15, 118, 110, 0.2)"
+      maxTilt={7}
+    >
       <CardHeader className="text-center pb-2">
         <CardTitle className="flex items-center justify-center gap-2 text-lg">
-          <Smartphone className="size-5 text-primary" />
-          ورود با موبایل
+          <span className="p-1.5 rounded-lg bg-teal-500/10 text-teal-600">
+            <Smartphone className="size-5" />
+          </span>
+          ورود سریع با موبایل
         </CardTitle>
         <CardDescription>با دوربین موبایل این کد را اسکن کنید</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col items-center gap-3 pb-6">
-        <div className="rounded-2xl border bg-white p-3 shadow-inner">
+        <div className="relative rounded-2xl border-2 border-primary/20 bg-white p-3.5 shadow-xl flash-sweep">
           {qr ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={qr} alt="بارکد ورود به رز هاب با موبایل" className="size-44 sm:size-52" />
+            <img src={qr} alt="بارکد ورود به رز هاب با موبایل" className="size-44 sm:size-48" />
           ) : (
-            <div className="size-44 sm:size-52 flex items-center justify-center text-muted-foreground">
+            <div className="size-44 sm:size-48 flex items-center justify-center text-muted-foreground">
               <QrCode className="size-16 animate-pulse" />
             </div>
           )}
@@ -189,59 +206,86 @@ function QrPanel() {
           همان حساب، همان رمز — بدون نصب برنامه.
         </p>
       </CardContent>
-    </Card>
+    </Interactive3DCard>
   );
 }
 
 export default function LoginPage() {
   return (
-    <div className="min-h-screen flex flex-col lg:flex-row">
-      {/* ستون معرفی — در موبایل مخفی می‌شود تا فرم ورود فوراً دیده شود */}
-      <div className="relative hidden lg:flex lg:w-[46%] bg-gradient-to-br from-[#c2185b] via-[#d81b60] to-[#0f766e] text-white p-8 lg:p-14 flex-col justify-between overflow-hidden">
-        <div className="absolute inset-0 opacity-[0.07]" aria-hidden>
-          <div className="absolute -top-24 -right-24 size-96 rounded-full bg-white blur-3xl" />
-          <div className="absolute bottom-0 -left-24 size-80 rounded-full bg-white blur-3xl" />
+    <div className="min-h-screen flex flex-col lg:flex-row overflow-hidden">
+      <div className="relative hidden lg:flex lg:w-[46%] bg-gradient-to-br from-[#9c1449] via-[#c2185b] to-[#0f766e] text-white p-8 lg:p-14 flex-col justify-between overflow-hidden">
+        <div className="absolute inset-0 bg-grid-3d opacity-40" aria-hidden />
+
+        <div className="absolute inset-0 pointer-events-none flex items-center justify-center" aria-hidden>
+          <div className="relative size-[440px] perspective-scene">
+            <div className="absolute inset-0 rounded-full border border-white/25 animate-orbit" />
+            <div
+              className="absolute inset-10 rounded-full border-2 border-dashed border-teal-200/30 animate-orbit"
+              style={{ animationDuration: "24s", animationDirection: "reverse" }}
+            />
+            <div className="absolute top-1/4 right-1/4 size-44 rounded-full bg-rose-400/25 blur-3xl animate-pulse" />
+            <div className="absolute bottom-1/4 left-1/4 size-52 rounded-full bg-teal-300/25 blur-3xl animate-pulse" />
+          </div>
         </div>
-        <div className="relative">
-          <div className="flex items-center gap-3">
-            <div className="size-14 rounded-2xl bg-white/15 backdrop-blur flex items-center justify-center">
-              <Image src="/logo.svg" alt="رز هاب" width={40} height={40} />
+
+        <motion.div
+          initial={{ opacity: 0, y: -16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6 }}
+          className="relative z-10"
+        >
+          <div className="flex items-center gap-3.5">
+            <div className="size-16 rounded-2xl bg-white/15 backdrop-blur-md border border-white/25 shadow-2xl flex items-center justify-center animate-float-3d flash-auto">
+              <Image src="/logo.svg" alt="رز هاب" width={42} height={42} />
             </div>
             <div>
-              <h1 className="text-2xl font-bold text-shadow-soft">رز هاب | Rose Hub</h1>
+              <h1 className="text-2xl font-bold text-shadow-soft flex items-center gap-2">
+                رز هاب | Rose Hub
+                <Sparkles className="size-5 text-amber-300 animate-pulse" />
+              </h1>
               <p className="text-white/85 text-sm">درگاه یکپارچه مجموعه کلینیک رز سفید</p>
             </div>
           </div>
-        </div>
-        <div className="relative space-y-6 my-10">
-          <h2 className="text-3xl lg:text-4xl font-bold leading-relaxed text-shadow-soft">
-            یک حساب کاربری،
-            <br />
-            دسترسی به همه سامانه‌های مجموعه
-          </h2>
-          <p className="text-white/85 leading-8 max-w-md">
-            داشبورد شخصی، وظایف، تقویم شمسی، اطلاعیه‌ها، گفتگوهای سازمانی و یادداشت‌ها — همه در یک
-            محیط آرام، امن و هماهنگ.
-          </p>
+        </motion.div>
+
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.7, delay: 0.15 }}
+          className="relative z-10 space-y-6 my-10"
+        >
+          <div className="rounded-3xl bg-white/10 backdrop-blur-md border border-white/20 p-6 shadow-2xl flash-sweep">
+            <h2 className="text-3xl lg:text-4xl font-bold leading-relaxed text-shadow-soft">
+              یک حساب کاربری،
+              <br />
+              دسترسی به همه سامانه‌های مجموعه
+            </h2>
+            <p className="text-white/90 leading-8 max-w-md mt-4 text-sm">
+              داشبورد شخصی، وظایف، تقویم شمسی، اطلاعیه‌ها، گفتگوهای سازمانی و یادداشت‌ها — همه در یک
+              محیط سه‌بعدی، امن و هماهنگ.
+            </p>
+          </div>
           <div className="flex flex-wrap gap-2 text-xs">
             {["ورود یکپارچه (SSO)", "مدیریت وظایف", "تقویم شمسی", "گفتگوی سازمانی", "گزارش مدیریتی"].map((f) => (
-              <span key={f} className="rounded-full bg-white/15 backdrop-blur px-3 py-1.5">
+              <span
+                key={f}
+                className="rounded-full bg-white/15 hover:bg-white/25 transition-colors backdrop-blur-md border border-white/20 px-3.5 py-1.5 shadow-sm"
+              >
                 {f}
               </span>
             ))}
           </div>
-        </div>
-        <p className="relative text-white/60 text-xs">
+        </motion.div>
+
+        <p className="relative z-10 text-white/70 text-xs">
           ارتباطات رمزگذاری‌شده · کنترل دسترسی سمت سرور · OpenID Connect / OAuth 2.0
         </p>
       </div>
 
-      {/* ستون فرم ورود + بارکد موبایل (بارکد در سمت چپ قرار می‌گیرد) */}
-      <div className="flex-1 flex flex-col">
-        {/* سربرگ فشردهٔ موبایل */}
+      <div className="flex-1 flex flex-col relative">
         <div className="lg:hidden flex items-center gap-3 p-5 pb-0">
-          <div className="size-11 rounded-2xl bg-primary/10 flex items-center justify-center">
-            <Image src="/logo.svg" alt="رز هاب" width={28} height={28} />
+          <div className="size-12 rounded-2xl bg-primary/10 border border-primary/20 flex items-center justify-center animate-float-3d">
+            <Image src="/logo.svg" alt="رز هاب" width={30} height={30} />
           </div>
           <div>
             <h1 className="text-lg font-bold">رز هاب</h1>
@@ -250,11 +294,16 @@ export default function LoginPage() {
         </div>
 
         <div className="flex-1 flex items-center justify-center p-4 sm:p-6">
-          <div className="w-full max-w-3xl flex flex-col xl:flex-row items-center xl:items-start justify-center gap-5">
-            <div className="w-full max-w-md space-y-5">
-              <Card className="border-border/60 shadow-lg shadow-rose-100/40 dark:shadow-none">
+          <motion.div
+            initial={{ opacity: 0, scale: 0.96 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 0.5 }}
+            className="w-full max-w-3xl flex flex-col xl:flex-row items-center xl:items-stretch justify-center gap-6"
+          >
+            <div className="w-full max-w-md flex flex-col justify-between space-y-4">
+              <Interactive3DCard className="border-rose-200/70 dark:border-rose-900/40" maxTilt={6}>
                 <CardHeader className="text-center">
-                  <CardTitle className="text-xl">ورود به حساب کاربری</CardTitle>
+                  <CardTitle className="text-xl font-bold">ورود به حساب کاربری</CardTitle>
                   <CardDescription>با ایمیل یا کد ملی و یک رمز عبور وارد شوید</CardDescription>
                 </CardHeader>
                 <CardContent>
@@ -262,18 +311,17 @@ export default function LoginPage() {
                     <LoginForm />
                   </Suspense>
                 </CardContent>
-              </Card>
+              </Interactive3DCard>
 
               <p className="text-center text-xs text-muted-foreground">
                 ورود یکپارچه به معنای دسترسی به همه سامانه‌ها نیست؛ مجوز هر سامانه جداگانه تعیین می‌شود.
               </p>
             </div>
 
-            {/* بارکد — در دسکتاپ سمت چپ فرم، در موبایل زیر فرم */}
             <Suspense fallback={<div className="hidden" />}>
               <QrPanel />
             </Suspense>
-          </div>
+          </motion.div>
         </div>
       </div>
     </div>
